@@ -90,5 +90,5 @@ sudo ./stress.sh
 | `snapshot.sh` | `~/snapshots/index/snapshots.csv` |
 | `stress.sh` | `~/snapshots/stress/stress.csv` |
 
-These directories are created automatically on first run. Following runs, it appends a new row to the same CSV.new
+These directories are created automatically on first run. Following runs, it appends a new row to the same CSV.
 
