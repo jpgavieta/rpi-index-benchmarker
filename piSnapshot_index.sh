@@ -357,98 +357,113 @@ echo -e "Avg temp (C): $avg_temp_c"
 echo -e "\n"
 echo -e "\e[1;93mBuilding JSON...\e[0m"
 
+# CORRECTNESS FIX: none of the values below are guaranteed to be JSON-safe (e.g. a WiFi
+# SSID, hostname, or Tailscale name can legitimately contain a literal " or \ character).
+# Interpolating them into the heredoc unescaped can produce invalid JSON. This function
+# escapes each value per the JSON spec (backslash, double-quote, and control chars) before
+# it's placed inside a JSON string. Pure bash string substitution, no subprocess forks.
+_jsonesc() {
+    local s="$1"
+    s="${s//\\/\\\\}"   # backslash must be escaped first
+    s="${s//\"/\\\"}"   # double quote
+    s="${s//$'\t'/\\t}"
+    s="${s//$'\r'/\\r}"
+    s="${s//$'\n'/\\n}"
+    printf '%s' "$s"
+}
+
 json_blob=$(cat << EOF
 {
     "meta": {
-        "start_datetime": "$start_datetime",
-        "total_time_sec": "$total_time_sec",
-        "start_temp_c": "$start_temp_c",
-        "end_temp_c": "$end_temp_c",
-        "avg_temp_c": "$avg_temp_c"
+        "start_datetime": "$(_jsonesc "$start_datetime")",
+        "total_time_sec": "$(_jsonesc "$total_time_sec")",
+        "start_temp_c": "$(_jsonesc "$start_temp_c")",
+        "end_temp_c": "$(_jsonesc "$end_temp_c")",
+        "avg_temp_c": "$(_jsonesc "$avg_temp_c")"
     },
     "id": {
-        "pi_serial_n": "$pi_serial_n",
-        "pi_username": "$pi_username",
-        "pi_hostname": "$pi_hostname",
-        "tail_hostname": "$tail_hostname",
-        "pi_model": "$pi_model",
-        "pi_os": "$pi_os",
-        "first_datetime": "$first_datetime"
+        "pi_serial_n": "$(_jsonesc "$pi_serial_n")",
+        "pi_username": "$(_jsonesc "$pi_username")",
+        "pi_hostname": "$(_jsonesc "$pi_hostname")",
+        "tail_hostname": "$(_jsonesc "$tail_hostname")",
+        "pi_model": "$(_jsonesc "$pi_model")",
+        "pi_os": "$(_jsonesc "$pi_os")",
+        "first_datetime": "$(_jsonesc "$first_datetime")"
     },
     "boot": {
-        "boot_default_target": "$boot_default_target",
-        "boot_default_sec": "$boot_default_sec",
-        "boot_multi_sec": "$boot_multi_sec",
-        "boot_diff_sec": "$boot_diff_sec"
+        "boot_default_target": "$(_jsonesc "$boot_default_target")",
+        "boot_default_sec": "$(_jsonesc "$boot_default_sec")",
+        "boot_multi_sec": "$(_jsonesc "$boot_multi_sec")",
+        "boot_diff_sec": "$(_jsonesc "$boot_diff_sec")"
     },
     "remote_access": {
-        "browser_rpiscreen_n": "$browser_rpiscreen_n",
-        "browser_rpishell_n": "$browser_rpishell_n",
-        "browser_tailshell_n": "$browser_tailshell_n"
+        "browser_rpiscreen_n": "$(_jsonesc "$browser_rpiscreen_n")",
+        "browser_rpishell_n": "$(_jsonesc "$browser_rpishell_n")",
+        "browser_tailshell_n": "$(_jsonesc "$browser_tailshell_n")"
     },
     "disk": {
-        "disk_microssd_byt": "$disk_microssd_byt",
-        "disk_total_byt": "$disk_total_byt",
-        "disk_used_byt": "$disk_used_byt",
-        "disk_used_pct": "$disk_used_pct"
+        "disk_microssd_byt": "$(_jsonesc "$disk_microssd_byt")",
+        "disk_total_byt": "$(_jsonesc "$disk_total_byt")",
+        "disk_used_byt": "$(_jsonesc "$disk_used_byt")",
+        "disk_used_pct": "$(_jsonesc "$disk_used_pct")"
     },
     "ram": {
-        "ram_total_byt": "$ram_total_byt",
-        "ram_used_byt": "$ram_used_byt",
-        "ram_used_pct": "$ram_used_pct"
+        "ram_total_byt": "$(_jsonesc "$ram_total_byt")",
+        "ram_used_byt": "$(_jsonesc "$ram_used_byt")",
+        "ram_used_pct": "$(_jsonesc "$ram_used_pct")"
     },
     "cpu": {
-        "cpu_used_pct": "$cpu_used_pct",
-        "cpu_cores_n": "$cpu_cores_n",
-        "cpu_uptime_sec": "$cpu_uptime_sec",
-        "cpu_uptime_min": "$cpu_uptime_min",
-        "cpu_totaltasks_n": "$cpu_totaltasks_n",
-        "cpu_runningtasks_n": "$cpu_runningtasks_n",
-        "cpu_load1_min": "$cpu_load1_min",
-        "cpu_load5_min": "$cpu_load5_min",
-        "cpu_load15_min": "$cpu_load15_min",
-        "cpu_load1_pct": "$cpu_load1_pct",
-        "cpu_load5_pct": "$cpu_load5_pct",
-        "cpu_load15_pct": "$cpu_load15_pct",
-        "cpu_workload_avg": "$cpu_workload_avg",
-        "cpu_workload_trend": "$cpu_workload_trend"
+        "cpu_used_pct": "$(_jsonesc "$cpu_used_pct")",
+        "cpu_cores_n": "$(_jsonesc "$cpu_cores_n")",
+        "cpu_uptime_sec": "$(_jsonesc "$cpu_uptime_sec")",
+        "cpu_uptime_min": "$(_jsonesc "$cpu_uptime_min")",
+        "cpu_totaltasks_n": "$(_jsonesc "$cpu_totaltasks_n")",
+        "cpu_runningtasks_n": "$(_jsonesc "$cpu_runningtasks_n")",
+        "cpu_load1_min": "$(_jsonesc "$cpu_load1_min")",
+        "cpu_load5_min": "$(_jsonesc "$cpu_load5_min")",
+        "cpu_load15_min": "$(_jsonesc "$cpu_load15_min")",
+        "cpu_load1_pct": "$(_jsonesc "$cpu_load1_pct")",
+        "cpu_load5_pct": "$(_jsonesc "$cpu_load5_pct")",
+        "cpu_load15_pct": "$(_jsonesc "$cpu_load15_pct")",
+        "cpu_workload_avg": "$(_jsonesc "$cpu_workload_avg")",
+        "cpu_workload_trend": "$(_jsonesc "$cpu_workload_trend")"
     },
     "pwr": {
-        "pwr_throttle_hex": "$pwr_throttle_hex",
-        "pwr_throttle_now": "$pwr_throttle_now",
-        "pwr_throttle_past": "$pwr_throttle_past",
-        "pwr_undervolt_now": "$pwr_undervolt_now",
-        "pwr_freqcap_now": "$pwr_freqcap_now",
-        "pwr_undervolt_past": "$pwr_undervolt_past",
-        "pwr_freqcap_past": "$pwr_freqcap_past",
-        "pwr_core_v": "$pwr_core_v",
-        "pwr_sdramC_v": "$pwr_sdramC_v",
-        "pwr_sdramI_v": "$pwr_sdramI_v",
-        "pwr_sdramP_v": "$pwr_sdramP_v"
+        "pwr_throttle_hex": "$(_jsonesc "$pwr_throttle_hex")",
+        "pwr_throttle_now": "$(_jsonesc "$pwr_throttle_now")",
+        "pwr_throttle_past": "$(_jsonesc "$pwr_throttle_past")",
+        "pwr_undervolt_now": "$(_jsonesc "$pwr_undervolt_now")",
+        "pwr_freqcap_now": "$(_jsonesc "$pwr_freqcap_now")",
+        "pwr_undervolt_past": "$(_jsonesc "$pwr_undervolt_past")",
+        "pwr_freqcap_past": "$(_jsonesc "$pwr_freqcap_past")",
+        "pwr_core_v": "$(_jsonesc "$pwr_core_v")",
+        "pwr_sdramC_v": "$(_jsonesc "$pwr_sdramC_v")",
+        "pwr_sdramI_v": "$(_jsonesc "$pwr_sdramI_v")",
+        "pwr_sdramP_v": "$(_jsonesc "$pwr_sdramP_v")"
     },
     "net": {
-        "ip_local": "$ip_local",
-        "ip_public": "$ip_public",
-        "ip_tail": "$ip_tail",
-        "ip_interface": "$ip_interface",
-        "ip_gateway": "$ip_gateway",
-        "ip_gateway_bool": "$ip_gateway_bool",
-        "wifi_name_ssid": "$wifi_name_ssid",
-        "wifi_signal_dBm": "$wifi_signal_dBm",
-        "wifi_signal_score": "$wifi_signal_score",
-        "dns_status_bool": "$dns_status_bool",
-        "dns_ping_avg_msec": "$dns_ping_avg_msec",
-        "dns_ping_loss_pct": "$dns_ping_loss_pct",
-        "dns_web_avg_msec": "$dns_web_avg_msec",
-        "dns_web_loss_pct": "$dns_web_loss_pct"
+        "ip_local": "$(_jsonesc "$ip_local")",
+        "ip_public": "$(_jsonesc "$ip_public")",
+        "ip_tail": "$(_jsonesc "$ip_tail")",
+        "ip_interface": "$(_jsonesc "$ip_interface")",
+        "ip_gateway": "$(_jsonesc "$ip_gateway")",
+        "ip_gateway_bool": "$(_jsonesc "$ip_gateway_bool")",
+        "wifi_name_ssid": "$(_jsonesc "$wifi_name_ssid")",
+        "wifi_signal_dBm": "$(_jsonesc "$wifi_signal_dBm")",
+        "wifi_signal_score": "$(_jsonesc "$wifi_signal_score")",
+        "dns_status_bool": "$(_jsonesc "$dns_status_bool")",
+        "dns_ping_avg_msec": "$(_jsonesc "$dns_ping_avg_msec")",
+        "dns_ping_loss_pct": "$(_jsonesc "$dns_ping_loss_pct")",
+        "dns_web_avg_msec": "$(_jsonesc "$dns_web_avg_msec")",
+        "dns_web_loss_pct": "$(_jsonesc "$dns_web_loss_pct")"
     },
     "procs_interest": {
-        "cpu_main_pct": "$cpu_main_pct",
-        "ram_main_pct": "$ram_main_pct",
-        "cpu_rpi_pct": "$cpu_rpi_pct",
-        "ram_rpi_pct": "$ram_rpi_pct",
-        "cpu_tail_pct": "$cpu_tail_pct",
-        "ram_tail_pct": "$ram_tail_pct"
+        "cpu_main_pct": "$(_jsonesc "$cpu_main_pct")",
+        "ram_main_pct": "$(_jsonesc "$ram_main_pct")",
+        "cpu_rpi_pct": "$(_jsonesc "$cpu_rpi_pct")",
+        "ram_rpi_pct": "$(_jsonesc "$ram_rpi_pct")",
+        "cpu_tail_pct": "$(_jsonesc "$cpu_tail_pct")",
+        "ram_tail_pct": "$(_jsonesc "$ram_tail_pct")"
     }
 }
 EOF
@@ -458,17 +473,21 @@ echo -e "\e[94mJSON built\e[0m"
 
 # -----------------
 ### Export to CSV
-csv_dir="/home/sensai/snapshots/index"
-csv_file="$csv_dir/snapshots.csv"
+csv_dir="/home/sensai/snapshots"
+csv_file="$csv_dir/index.csv"
 
+# 1. ensure the directory exists
 mkdir -p "$csv_dir"
 
+# 2. prep the JSON for CSV export
 json_escaped=$(echo "$json_blob" | tr -d '\n' | sed 's/"/""/g')
 
+# 3. if file doesnt exist yet, create it and add the header row
 if [ ! -f "$csv_file" ]; then
     echo "last_updated,pi_id,snapshot" > "$csv_file"
 fi
 
+# 4. append the new row to the CSV file
 echo "$start_datetime,$pi_serial_n,\"$json_escaped\"" >> "$csv_file"
 
 echo -e "\e[94mSaved to: $csv_file\e[0m"

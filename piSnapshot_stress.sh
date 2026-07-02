@@ -142,46 +142,60 @@ echo -e "Total time (sec): $total_time_sec\e[0m"
 echo -e "\n"
 echo -e "\e[1;93mBuilding JSON...\e[0m"
 
+# CORRECTNESS FIX: same issue as piSnapshot_index.sh — values interpolated into the JSON
+# heredoc aren't guaranteed JSON-safe (e.g. speedtest server names or throttle strings could
+# contain a literal " or \ character). This escapes each value per the JSON spec before it's
+# placed inside a JSON string. Pure bash string substitution, no subprocess forks.
+_jsonesc() {
+    local s="$1"
+    s="${s//\\/\\\\}"   # backslash must be escaped first
+    s="${s//\"/\\\"}"   # double quote
+    s="${s//$'\t'/\\t}"
+    s="${s//$'\r'/\\r}"
+    s="${s//$'\n'/\\n}"
+    printf '%s' "$s"
+}
+
 json_blob=$(cat << EOF
 {
     "meta": {
-        "start_datetime": "$start_datetime",
-        "end_datetime": "$end_datetime",
-        "total_time_sec": "$total_time_sec"
+        "start_datetime": "$(_jsonesc "$start_datetime")",
+        "end_datetime": "$(_jsonesc "$end_datetime")",
+        "total_time_sec": "$(_jsonesc "$total_time_sec")"
     },
     "speedtest": {
-        "ping_ms": "$speedtest_ping",
-        "download": "$speedtest_down",
-        "download_unit": "$speedtest_down_unit",
-        "upload": "$speedtest_up",
-        "upload_unit": "$speedtest_up_unit",
-        "pre_temp_c": "$pre_speedtest_temp_c",
-        "post_temp_c": "$post_speedtest_temp_c",
-        "pre_throttle": "$pre_speedtest_throttle",
-        "post_throttle": "$post_speedtest_throttle"
+        "ping_ms": "$(_jsonesc "$speedtest_ping")",
+        "download": "$(_jsonesc "$speedtest_down")",
+        "download_unit": "$(_jsonesc "$speedtest_down_unit")",
+        "upload": "$(_jsonesc "$speedtest_up")",
+        "upload_unit": "$(_jsonesc "$speedtest_up_unit")",
+        "pre_temp_c": "$(_jsonesc "$pre_speedtest_temp_c")",
+        "post_temp_c": "$(_jsonesc "$post_speedtest_temp_c")",
+        "pre_throttle": "$(_jsonesc "$pre_speedtest_throttle")",
+        "post_throttle": "$(_jsonesc "$post_speedtest_throttle")"
     },
     "cpu_stress": {
-        "total_time": "$cpu_stress_time",
-        "min_ms": "$cpu_stress_min_ms",
-        "avg_ms": "$cpu_stress_avg_ms",
-        "max_ms": "$cpu_stress_max_ms",
-        "pre_temp_c": "$pre_cpu_temp_c",
-        "post_temp_c": "$post_cpu_temp_c",
-        "pre_throttle": "$pre_cpu_throttle",
-        "post_throttle": "$post_cpu_throttle"
+        "total_time": "$(_jsonesc "$cpu_stress_time")",
+        "min_ms": "$(_jsonesc "$cpu_stress_min_ms")",
+        "avg_ms": "$(_jsonesc "$cpu_stress_avg_ms")",
+        "max_ms": "$(_jsonesc "$cpu_stress_max_ms")",
+        "pre_temp_c": "$(_jsonesc "$pre_cpu_temp_c")",
+        "post_temp_c": "$(_jsonesc "$post_cpu_temp_c")",
+        "pre_throttle": "$(_jsonesc "$pre_cpu_throttle")",
+        "post_throttle": "$(_jsonesc "$post_cpu_throttle")"
     },
     "mem_stress": {
-        "operations": "$mem_stress_ops",
-        "transferred": "$mem_stress_transferred",
-        "transferred_unit": "$mem_stress_transferred_unit",
-        "total_time": "$mem_stress_time",
-        "min_ms": "$mem_stress_min_ms",
-        "avg_ms": "$mem_stress_avg_ms",
-        "max_ms": "$mem_stress_max_ms",
-        "pre_temp_c": "$pre_mem_temp_c",
-        "post_temp_c": "$post_mem_temp_c",
-        "pre_throttle": "$pre_mem_throttle",
-        "post_throttle": "$post_mem_throttle"
+        "operations": "$(_jsonesc "$mem_stress_ops")",
+        "transferred": "$(_jsonesc "$mem_stress_transferred")",
+        "transferred_unit": "$(_jsonesc "$mem_stress_transferred_unit")",
+        "total_time": "$(_jsonesc "$mem_stress_time")",
+        "min_ms": "$(_jsonesc "$mem_stress_min_ms")",
+        "avg_ms": "$(_jsonesc "$mem_stress_avg_ms")",
+        "max_ms": "$(_jsonesc "$mem_stress_max_ms")",
+        "pre_temp_c": "$(_jsonesc "$pre_mem_temp_c")",
+        "post_temp_c": "$(_jsonesc "$post_mem_temp_c")",
+        "pre_throttle": "$(_jsonesc "$pre_mem_throttle")",
+        "post_throttle": "$(_jsonesc "$post_mem_throttle")"
     }
 }
 EOF
@@ -191,17 +205,21 @@ echo -e "\e[94mJSON built\e[0m"
 
 # -----------------
 ### Export to CSV
-csv_dir="/home/sensai/snapshots/stress"
+csv_dir="/home/sensai/snapshots"
 csv_file="$csv_dir/stress.csv"
 
+# 1. ensure the directory exists
 mkdir -p "$csv_dir"
 
+# 2. prep the JSON for CSV export
 json_escaped=$(echo "$json_blob" | tr -d '\n' | sed 's/"/""/g')
 
+# 3. if file doesnt exist yet, create it and add the header row
 if [ ! -f "$csv_file" ]; then
     echo "last_updated,pi_id,stress_snapshot" > "$csv_file"
 fi
 
+# 4. append the new row to the CSV file
 echo "$start_datetime,$pi_serial_n,\"$json_escaped\"" >> "$csv_file"
 
 echo -e "\e[94mSaved to: $csv_file\e[0m"
